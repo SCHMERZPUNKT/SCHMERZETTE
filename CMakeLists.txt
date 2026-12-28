@@ -7,6 +7,8 @@
 
 cmake_minimum_required (VERSION 3.22)
 set (CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "Minimum macOS version")
+# The version is set here and nowhere else: the plugin bundle, the host's plugin list and the tests all read it from this line.
+# Releasing: see "Releasing" in README.md.
 project (SCHMERZCS VERSION 0.1.0)
 
 set (CMAKE_CXX_STANDARD 17)
@@ -32,7 +34,7 @@ juce_add_plugin (SCHMERZCS
     PLUGIN_MANUFACTURER_CODE    Schm
     PLUGIN_CODE                 Szcs
     FORMATS                     ${SCHMERZCS_FORMATS}
-    VERSION                     0.1.0
+    VERSION                     ${PROJECT_VERSION}
     IS_SYNTH                    FALSE
     NEEDS_MIDI_INPUT            FALSE
     NEEDS_MIDI_OUTPUT           FALSE
@@ -86,7 +88,7 @@ if (SCHMERZCS_JUCE_TESTS)
         juce_add_console_app (Schmerz${t} PRODUCT_NAME "Schmerz${t}")
         target_sources (Schmerz${t} PRIVATE Tests/${t}.cpp)
         target_include_directories (Schmerz${t} PRIVATE Source Source/engine)
-        target_compile_definitions (Schmerz${t} PRIVATE JUCE_PLUGINHOST_VST3=1)
+        target_compile_definitions (Schmerz${t} PRIVATE JUCE_PLUGINHOST_VST3=1 SCHMERZCS_VERSION="${PROJECT_VERSION}")
         target_link_libraries (Schmerz${t} PRIVATE SCHMERZCS SchmerzBinaryData juce::juce_audio_utils juce::juce_gui_extra juce::juce_dsp juce::juce_recommended_config_flags)
     endforeach()
 endif()

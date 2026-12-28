@@ -6,7 +6,7 @@ limiter at the end. The editor is a tape deck, with reels that turn, two VU mete
 
 Built on [JUCE](https://juce.com) 7.0.8, in C++17.
 
-**Status: early (0.1.0).** It builds, passes its tests and loads in a test host. It has not been used in a DAW yet, and
+**Status: early** (see [CHANGELOG.md](CHANGELOG.md) for the current version). It builds, passes its tests and loads in a test host. It has not been used in a DAW yet, and
 only the macOS arm64 build has been tried. The plugin has not been compared against any reference by ear.
 
 ## What it does
@@ -139,6 +139,19 @@ The JUCE tests are built with `cmake -S . -B build -DSCHMERZCS_JUCE_TESTS=ON`, t
 | `SchmerzHostSmokeTest <path to SCHMERZ-CS.vst3>` | Loads the built plugin like a host: 26 parameters, a bypass parameter, audio processes, bypass passes audio through exactly, state round trip |
 | `SchmerzStateRoundTripTest` | The state block format |
 
+## Releasing
+
+The version lives in one place: the `project (SCHMERZCS VERSION x.y.z)` line in `CMakeLists.txt`. The plugin bundle, the
+version the host shows and the host smoke test all follow it. To release:
+
+1. Bump the version in `CMakeLists.txt`. Use Semantic Versioning; while the version is 0.x, bump the minor number for
+   anything that changes a parameter ID, range or the state or preset format (old sessions and presets may not load),
+   and the patch number for fixes.
+2. Move the entries under *Unreleased* in `CHANGELOG.md` into a new dated section, and update the links at the bottom.
+3. Rebuild and run the tests (`SchmerzHostSmokeTest` fails if the built plugin's version differs from `CMakeLists.txt`).
+4. Commit, then `git tag -a vX.Y.Z -m "SCHMERZ-CS X.Y.Z"` and `git push origin main vX.Y.Z`.
+5. `gh release create vX.Y.Z --title "SCHMERZ-CS X.Y.Z" --notes-file <the changelog section>` (add `--prerelease` while 0.x).
+
 ## Source layout
 
 ```
@@ -154,6 +167,7 @@ Source/
   gui/                the editor: Skin (layout and drawing), Widgets, PresetBar, SchmerzEditor
 Resources/            fonts and the editor's images
 Tests/                see above
+CHANGELOG.md          what changed in each version
 ```
 
 The editor is laid out on a fixed 1440 x 676 canvas in `Skin.h` and scaled as a whole. The faceplate, cassette, dial, VU

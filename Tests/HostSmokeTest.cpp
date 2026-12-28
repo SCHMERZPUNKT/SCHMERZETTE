@@ -1,4 +1,4 @@
-// Builds with -DSCHMERZCS_JUCE_TESTS=ON. Loads the built VST3 the way a host does and checks what a host sees: the parameter list,
+// Builds with -DSCHMERZCS_JUCE_TESTS=ON. Loads the built VST3 the way a host does and checks what a host sees: the version, the parameter list,
 // the bypass parameter, audio processing, and that bypass passes the input through untouched. Usage: HostSmokeTest <path to SCHMERZ-CS.vst3>
 #include <juce_audio_processors/juce_audio_processors.h>
 
@@ -24,6 +24,8 @@ int main (int, char** argv)
 
     std::cout << "name=" << plugin->getName() << " params=" << plugin->getParameters().size() << "\n";
     CHECK (plugin->getName() == "SCHMERZ-CS");
+    std::cout << "version=" << found[0]->version << "\n";
+    CHECK (found[0]->version == SCHMERZCS_VERSION);   // the bundle carries the version set in CMakeLists.txt
     CHECK (plugin->getParameters().size() == 26);
     auto* bypass = plugin->getBypassParameter();
     CHECK (bypass != nullptr);

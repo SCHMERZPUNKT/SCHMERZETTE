@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to SCHMERZ-CS are listed here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/) (while the version is 0.x, a minor bump may change parameters or the state
+format, and a patch bump is for fixes only).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-28
+
+First public version. It builds and passes its tests; it has not been used in a DAW yet.
+
+### Added
+- The effect chain: Input Gain, Cassette EQ, wow and flutter, noise and dropouts, Quality, five distortion types
+  (Tube, Diode, Soft Clip, Saturation, Downsample), Mono, a limiter and Output Gain, with Dry/Wet stages and Enable
+  switches. 26 automatable parameters.
+- Bypass is a real parameter and the host's bypass, with a 10 ms fade.
+- The tape-deck editor: turning reels, two VU meters that follow the output, a control for every parameter, and a
+  window that resizes with its shape kept.
+- A preset bar: library menu, favourites, save, reset to saved, previous and next, and an italic name when the sound
+  has changed. Presets are `.schmerz` files in `~/Library/SCHMERZ-CS/Presets`; Init is built in.
+- Tests: ten pure-DSP tests and four JUCE tests (presets, editor, state, host smoke test).
+
+[Unreleased]: https://github.com/SCHMERZPUNKT/SCHMERZ-CS/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/SCHMERZPUNKT/SCHMERZ-CS/releases/tag/v0.1.0
