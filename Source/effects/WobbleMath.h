@@ -17,8 +17,12 @@ inline float phaseIncrement (float rateHz, double sampleRate)
 }
 
 // Wrap a phase back into [0, 2*pi).
+// Wraps a phase into [0, 2 pi). A phase that is not finite (a zero or bad sample rate) restarts at 0, and a huge one is wrapped with
+// fmod, because subtracting 2 pi from a very large float changes nothing and the loop would never end.
 inline float wrapPhase (float p)
 {
+    if (! std::isfinite (p)) return 0.0f;
+    if (p >= 64.0f * twoPi) return std::fmod (p, twoPi);
     while (p >= twoPi) p -= twoPi;
     return p;
 }

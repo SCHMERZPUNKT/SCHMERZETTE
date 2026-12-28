@@ -2,6 +2,7 @@
 #include "effects/WobbleMath.h"
 #include <cassert>
 #include <cmath>
+#include <initializer_list>
 #include <cstdio>
 
 using namespace schmerz::effects::wobble;
@@ -24,6 +25,9 @@ int main()
 
     // Phase wrap stays in range.
     assert (wrapPhase (13.0f) >= 0.0f && wrapPhase (13.0f) < twoPi);
+    // Bad input must neither hang nor escape the range: infinity, NaN and values too large to step down by 2 pi.
+    for (float bad : { INFINITY, -INFINITY, NAN, 1.0e9f, 3.0e38f })
+        assert (wrapPhase (bad) >= 0.0f && wrapPhase (bad) < twoPi);
 
     std::puts ("wobble math ok");
 }

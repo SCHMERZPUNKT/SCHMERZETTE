@@ -1,5 +1,6 @@
 // Builds with -DSCHMERZCS_JUCE_TESTS=ON. Instantiates the processor directly, builds the editor, checks that every host parameter has a control,
-// drives some controls, and renders the editor to PNGs (full size and half size). Usage: EditorTest <out.png>
+// drives some controls, and renders the editor to PNGs (full size and half size). Usage: EditorTest <out.png> [<screenshot.png>]
+// With a second path it also writes a clean screenshot first (defaults, some audio playing so the meters read), as used in the README.
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_gui_basics/juce_gui_basics.h>
 #include "gui/SchmerzEditor.h"
@@ -24,7 +25,7 @@ static void snapshot (juce::Component& c, const juce::File& f)
     juce::PNGImageFormat().writeImageToStream (img, o);
 }
 
-int main (int, char** argv)
+int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
     const auto tmpRoot = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("schmerzcs_editor_test");
@@ -32,6 +33,23 @@ int main (int, char** argv)
 
     std::unique_ptr<SchmerzAudioProcessor> p (static_cast<SchmerzAudioProcessor*> (createPluginFilter()));
     schmerz::gui::SchmerzEditor ed (*p, schmerz::presets::PresetStore (tmpRoot));
+
+    if (argc > 2)
+    {
+        p->setRateAndBufferSizeDetails (48000.0, 512);   // a host does this before prepareToPlay
+        p->prepareToPlay (48000.0, 512);
+        juce::AudioBuffer<float> audio (2, 512);
+        for (int b = 0; b < 120; ++b)
+        {
+            for (int i = 0; i < 512; ++i)
+                for (int ch = 0; ch < 2; ++ch) audio.setSample (ch, i, 0.09f * std::sin (0.058f * (float) (b * 512 + i)));
+            juce::MidiBuffer midi;
+            p->processBlock (audio, midi);
+        }
+        ed.setSize (1440, 676);
+        juce::MessageManager::getInstance()->runDispatchLoopUntil (900);   // let the timer move the needles and reels
+        snapshot (ed, juce::File (argv[2]));
+    }
 
     juce::Array<schmerz::gui::DialKnob*> knobs;
     juce::Array<schmerz::gui::KeyButton*> keys;

@@ -4,6 +4,8 @@ A cassette-tape effect plugin (VST3) by [SCHMERZPUNKT](https://schmerz.pk). It r
 flaws and saturation: wow and flutter, noise, dropouts, a tape-style EQ, mono folding, five kinds of distortion, and a
 limiter at the end. The editor is a tape deck, with reels that turn, two VU meters that follow the output, and a preset bar.
 
+![The SCHMERZ-CS editor: a tape deck with a cassette, two VU meters, knobs, keys and a preset bar](docs/editor.png)
+
 Built on [JUCE](https://juce.com) 7.0.8, in C++17.
 
 **Status: early** (see [CHANGELOG.md](CHANGELOG.md) for the current version). It builds, passes its tests and loads in a test host. It has not been used in a DAW yet, and
@@ -135,7 +137,7 @@ The JUCE tests are built with `cmake -S . -B build -DSCHMERZCS_JUCE_TESTS=ON`, t
 | Target | What it checks |
 |---|---|
 | `SchmerzPresetStoreTest` | Saving and loading presets, favourites, bypass handling, the preset name surviving a state round trip |
-| `SchmerzEditorTest <out.png>` | Builds the editor, checks there is one control per parameter, drives knobs, keys and selectors, renders the editor at full and half size |
+| `SchmerzEditorTest <out.png> [<screenshot.png>]` | Builds the editor, checks there is one control per parameter, drives knobs, keys and selectors, renders the editor at full and half size. With a second path it also writes the clean screenshot used at the top of this README (`docs/editor.png`) |
 | `SchmerzHostSmokeTest <path to SCHMERZ-CS.vst3>` | Loads the built plugin like a host: 26 parameters, a bypass parameter, audio processes, bypass passes audio through exactly, state round trip |
 | `SchmerzStateRoundTripTest` | The state block format |
 

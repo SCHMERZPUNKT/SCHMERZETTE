@@ -7,6 +7,13 @@ format, and a patch bump is for fixes only).
 
 ## [Unreleased]
 
+### Fixed
+- Wow and flutter: the phase wrap could loop forever on an infinite or very large phase (for example a sample rate of 0),
+  which would freeze the audio thread. It now restarts at 0 or wraps with `fmod`, and a test covers it.
+
+### Added
+- A screenshot of the editor in the README (`docs/editor.png`), rendered by `SchmerzEditorTest`.
+
 ## [0.1.0] - 2026-12-28
 
 First public version. It builds and passes its tests; it has not been used in a DAW yet.
