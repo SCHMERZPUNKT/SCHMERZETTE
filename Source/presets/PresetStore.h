@@ -17,10 +17,10 @@ public:
 
     explicit PresetStore (juce::File rootDir = defaultRoot()) : root (std::move (rootDir)) {}
 
-    // The user's application-data folder, as SCHMERZFETISCH does it (macOS: ~/Library/SCHMERZ-CS).
+    // The user's application-data folder, as SCHMERZFETISCH does it (macOS: ~/Library/SCHMERZETTE).
     static juce::File defaultRoot()
     {
-        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("SCHMERZ-CS");
+        return juce::File::getSpecialLocation (juce::File::userApplicationDataDirectory).getChildFile ("SCHMERZETTE");
     }
 
     juce::File folder() const { return root.getChildFile ("Presets"); }

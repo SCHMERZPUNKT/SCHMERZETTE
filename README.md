@@ -1,10 +1,10 @@
-# SCHMERZ-CS
+# SCHMERZETTE
 
 A cassette-tape effect plugin (VST3) by [SCHMERZPUNKT](https://schmerz.pk). It runs your audio through a chain of tape
 flaws and saturation: wow and flutter, noise, dropouts, a tape-style EQ, mono folding, five kinds of distortion, and a
 limiter at the end. The editor is a tape deck, with reels that turn, two VU meters that follow the output, and a preset bar.
 
-![The SCHMERZ-CS editor: a tape deck with a cassette, two VU meters, knobs, keys and a preset bar](docs/editor.png)
+![The SCHMERZETTE editor: a tape deck with a cassette, two VU meters, knobs, keys and a preset bar](docs/editor.png)
 
 Built on [JUCE](https://juce.com) 7.0.8, in C++17.
 
@@ -68,7 +68,7 @@ chain; both routes currently run the same processing, so it has no audible effec
 
 ## Install
 
-There are no release binaries yet, so build it (below), then copy `SCHMERZ-CS.vst3` into your VST3 folder:
+There are no release binaries yet, so build it (below), then copy `SCHMERZETTE.vst3` into your VST3 folder:
 
 - macOS: `~/Library/Audio/Plug-Ins/VST3/`
 - Windows: `C:\Program Files\Common Files\VST3\`
@@ -100,7 +100,7 @@ The bar across the top works like the one in SCHMERZFETISCH:
 - When the sound differs from the loaded or saved preset, its name is shown in *italics*.
 
 A preset is the value of every parameter except Bypass. **Init** is built in and holds all the defaults; there are no
-other factory presets yet. Presets are small XML files (`.schmerz`) in `~/Library/SCHMERZ-CS/Presets` on macOS (the user
+other factory presets yet. Presets are small XML files (`.schmerz`) in `~/Library/SCHMERZETTE/Presets` on macOS (the user
 application-data folder on other systems), with favourites in `favourites.txt` next to them. The name of the loaded
 preset is kept in the plugin state, so a session reopens showing it.
 
@@ -109,14 +109,14 @@ preset is kept in the plugin state, so a session reopens showing it.
 You need CMake 3.22 or newer, a C++17 compiler, and a JUCE 7.0.8 checkout.
 
 ```
-git clone https://github.com/SCHMERZPUNKT/SCHMERZ-CS.git
-cd SCHMERZ-CS
+git clone https://github.com/SCHMERZPUNKT/SCHMERZETTE.git
+cd SCHMERZETTE
 cmake -S . -B build -DJUCE_DIR=$HOME/Code/JUCE-7.0.8
 cmake --build build --config Release
 ```
 
 `JUCE_DIR` is the folder that contains `modules/`. The plugin is written to
-`build/SCHMERZCS_artefacts/VST3/SCHMERZ-CS.vst3`. `-DSCHMERZCS_AU=ON` also builds an Audio Unit.
+`build/SCHMERZETTE_artefacts/VST3/SCHMERZETTE.vst3`. `-DSCHMERZETTE_AU=ON` also builds an Audio Unit.
 
 JUCE 7.0.8 does not compile against recent macOS SDKs as it stands: `CGWindowListCreateImage` was removed, and
 `modules/juce_gui_basics/native/juce_Windowing_mac.mm` needs a one-line patch (guard or remove the call that uses it).
@@ -132,18 +132,18 @@ for t in Curves Downsample Dropouts EqPresets LimiterMath PathChoice PresetWirin
 done
 ```
 
-The JUCE tests are built with `cmake -S . -B build -DSCHMERZCS_JUCE_TESTS=ON`, then building the `Schmerz*Test` targets:
+The JUCE tests are built with `cmake -S . -B build -DSCHMERZETTE_JUCE_TESTS=ON`, then building the `Schmerz*Test` targets:
 
 | Target | What it checks |
 |---|---|
 | `SchmerzPresetStoreTest` | Saving and loading presets, favourites, bypass handling, the preset name surviving a state round trip |
 | `SchmerzEditorTest <out.png> [<screenshot.png>]` | Builds the editor, checks there is one control per parameter, drives knobs, keys and selectors, renders the editor at full and half size. With a second path it also writes the clean screenshot used at the top of this README (`docs/editor.png`) |
-| `SchmerzHostSmokeTest <path to SCHMERZ-CS.vst3>` | Loads the built plugin like a host: 26 parameters, a bypass parameter, audio processes, bypass passes audio through exactly, state round trip |
+| `SchmerzHostSmokeTest <path to SCHMERZETTE.vst3>` | Loads the built plugin like a host: 26 parameters, a bypass parameter, audio processes, bypass passes audio through exactly, state round trip |
 | `SchmerzStateRoundTripTest` | The state block format |
 
 ## Releasing
 
-The version lives in one place: the `project (SCHMERZCS VERSION x.y.z)` line in `CMakeLists.txt`. The plugin bundle, the
+The version lives in one place: the `project (SCHMERZETTE VERSION x.y.z)` line in `CMakeLists.txt`. The plugin bundle, the
 version the host shows and the host smoke test all follow it. To release:
 
 1. Bump the version in `CMakeLists.txt`. Use Semantic Versioning; while the version is 0.x, bump the minor number for
@@ -151,8 +151,8 @@ version the host shows and the host smoke test all follow it. To release:
    and the patch number for fixes.
 2. Move the entries under *Unreleased* in `CHANGELOG.md` into a new dated section, and update the links at the bottom.
 3. Rebuild and run the tests (`SchmerzHostSmokeTest` fails if the built plugin's version differs from `CMakeLists.txt`).
-4. Commit, then `git tag -a vX.Y.Z -m "SCHMERZ-CS X.Y.Z"` and `git push origin main vX.Y.Z`.
-5. `gh release create vX.Y.Z --title "SCHMERZ-CS X.Y.Z" --notes-file <the changelog section>` (add `--prerelease` while 0.x).
+4. Commit, then `git tag -a vX.Y.Z -m "SCHMERZETTE X.Y.Z"` and `git push origin main vX.Y.Z`.
+5. `gh release create vX.Y.Z --title "SCHMERZETTE X.Y.Z" --notes-file <the changelog section>` (add `--prerelease` while 0.x).
 
 ## Source layout
 
@@ -177,7 +177,7 @@ face and reel sheets are images in `Resources/Images`; the two reels are 12 x 12
 
 ## Credits and licences
 
-- SCHMERZ-CS is free software under the [GNU Affero General Public License v3.0](LICENSE): you may use, study, change and
+- SCHMERZETTE is free software under the [GNU Affero General Public License v3.0](LICENSE): you may use, study, change and
   share it, including builds, as long as what you distribute stays under the same licence with its source. This is also the
   licence JUCE is used under here.
 - Built with [JUCE](https://juce.com) 7.0.8, which is licensed under AGPLv3 or a commercial licence. This repository does
@@ -185,7 +185,7 @@ face and reel sheets are images in `Resources/Images`; the two reels are 12 x 12
 - Fonts: [Barlow](https://github.com/jpt/barlow) (preset bar) and
   [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (labels), both under the SIL Open Font License 1.1;
   the licence texts are in `Resources/Fonts/`.
-- The licence covers the files in this repository, the emblem and logotype images included. The SCHMERZPUNKT and SCHMERZ CS
+- The licence covers the files in this repository, the emblem and logotype images included. The SCHMERZPUNKT and SCHMERZETTE
   names remain SCHMERZPUNKT's: a modified version should not present itself as the original.
 
 &copy; SCHMERZPUNKT &middot; [schmerz.pk](https://schmerz.pk)

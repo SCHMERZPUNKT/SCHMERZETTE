@@ -1,11 +1,16 @@
 # Changelog
 
-All notable changes to SCHMERZ-CS are listed here. The format follows
+All notable changes to SCHMERZETTE are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/) (while the version is 0.x, a minor bump may change parameters or the state
 format, and a patch bump is for fixes only).
 
 ## [Unreleased]
+
+### Changed
+- Renamed from SCHMERZ-CS to **SCHMERZETTE**. The plugin name, bundle ID (`com.schmerz.schmerzette`), plugin code (`Szet`),
+  CMake targets and test options, window logotype and repository all changed. To a host this is a different plugin: sessions
+  that used SCHMERZ-CS 0.1.0 will not find it, and presets move to `~/Library/SCHMERZETTE/Presets`.
 
 ### Fixed
 - Wow and flutter: the phase wrap could loop forever on an infinite or very large phase (for example a sample rate of 0),
@@ -16,7 +21,7 @@ format, and a patch bump is for fixes only).
 
 ## [0.1.0] - 2026-12-28
 
-First public version. It builds and passes its tests; it has not been used in a DAW yet.
+First public version, released as SCHMERZ-CS. It builds and passes its tests; it has not been used in a DAW yet.
 
 ### Added
 - The effect chain: Input Gain, Cassette EQ, wow and flutter, noise and dropouts, Quality, five distortion types
@@ -29,5 +34,5 @@ First public version. It builds and passes its tests; it has not been used in a 
   has changed. Presets are `.schmerz` files in `~/Library/SCHMERZ-CS/Presets`; Init is built in.
 - Tests: ten pure-DSP tests and four JUCE tests (presets, editor, state, host smoke test).
 
-[Unreleased]: https://github.com/SCHMERZPUNKT/SCHMERZ-CS/compare/v0.1.0...HEAD
-[0.1.0]: https://github.com/SCHMERZPUNKT/SCHMERZ-CS/releases/tag/v0.1.0
+[Unreleased]: https://github.com/SCHMERZPUNKT/SCHMERZETTE/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/SCHMERZPUNKT/SCHMERZETTE/releases/tag/v0.1.0

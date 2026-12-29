@@ -83,7 +83,7 @@ public:
 
         g.setColour (juce::Colour (0xfff1f2f4));
         g.setFont (skin.barSemi (15.0f, 0.16f));
-        g.drawText ("SCHMERZ CS", juce::Rectangle<float> (44.0f, 0.0f, 400.0f, bar.getHeight()), juce::Justification::centredLeft, false);
+        g.drawText ("SCHMERZETTE", juce::Rectangle<float> (44.0f, 0.0f, 400.0f, bar.getHeight()), juce::Justification::centredLeft, false);
 
         const auto pill = pillBounds();
         g.setColour (juce::Colour (0xff0c0c0e));

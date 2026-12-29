@@ -131,7 +131,7 @@ juce::AudioProcessorValueTreeState* SchmerzAudioProcessor::getValueTreeState() c
 
 void SchmerzAudioProcessor::processBlock (juce::AudioBuffer<double>&, juce::MidiBuffer&) {}
 
-const juce::String SchmerzAudioProcessor::getName() const { return "SCHMERZ-CS"; }
+const juce::String SchmerzAudioProcessor::getName() const { return "SCHMERZETTE"; }
 
 double SchmerzAudioProcessor::getTailLengthSeconds() const { return 0.0; }
 
@@ -145,7 +145,7 @@ int SchmerzAudioProcessor::getNumPrograms() { return 1; }
 int SchmerzAudioProcessor::getCurrentProgram() { return 0; }
 void SchmerzAudioProcessor::setCurrentProgram (int) {}
 
-const juce::String SchmerzAudioProcessor::getProgramName (int) { return "SCHMERZ-CS"; }
+const juce::String SchmerzAudioProcessor::getProgramName (int) { return "SCHMERZETTE"; }
 
 void SchmerzAudioProcessor::changeProgramName (int, const juce::String&) {}
 

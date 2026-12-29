@@ -379,12 +379,12 @@ private:
         g.setColour (juce::Colour (0xff16171a));
         const float es = 46.0f / 647.0f;
         g.fillPath (svgPath (art::emblem), juce::AffineTransform::translation (-300.0f, -106.0f).scaled (es).translated (1136.0f, layout::faceTop + 40.0f));
-        const float ws = 196.0f / 5459.0f;
-        g.fillPath (svgPath (art::wordmark), juce::AffineTransform::translation (-33.0f, 8.0f).scaled (ws).translated (1200.0f, layout::faceTop + 48.0f));
+        const float ws = 198.0f / 6427.0f;   // the logotype's viewBox is 6427 wide (see Artwork.h)
+        g.fillPath (svgPath (art::wordmark), juce::AffineTransform::translation (-33.0f, 8.0f).scaled (ws).translated (1200.0f, layout::faceTop + 50.0f));
         g.setColour (col::ink);
         g.setFont (skin.label (13.0f));
         g.drawText ("stereo cassette tape deck", juce::Rectangle<float> (1200.0f, layout::faceTop + 84.0f, 240.0f, 15.0f), juce::Justification::centredLeft, false);
-        g.drawText ("model cs-1", juce::Rectangle<float> (1200.0f, layout::faceTop + 102.0f, 240.0f, 15.0f), juce::Justification::centredLeft, false);
+        g.drawText ("model se-1", juce::Rectangle<float> (1200.0f, layout::faceTop + 102.0f, 240.0f, 15.0f), juce::Justification::centredLeft, false);
     }
 
     const Skin& skin;

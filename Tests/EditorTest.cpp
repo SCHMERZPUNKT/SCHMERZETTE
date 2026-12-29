@@ -1,4 +1,4 @@
-// Builds with -DSCHMERZCS_JUCE_TESTS=ON. Instantiates the processor directly, builds the editor, checks that every host parameter has a control,
+// Builds with -DSCHMERZETTE_JUCE_TESTS=ON. Instantiates the processor directly, builds the editor, checks that every host parameter has a control,
 // drives some controls, and renders the editor to PNGs (full size and half size). Usage: EditorTest <out.png> [<screenshot.png>]
 // With a second path it also writes a clean screenshot first (defaults, some audio playing so the meters read), as used in the README.
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -28,7 +28,7 @@ static void snapshot (juce::Component& c, const juce::File& f)
 int main (int argc, char** argv)
 {
     juce::ScopedJuceInitialiser_GUI init;
-    const auto tmpRoot = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("schmerzcs_editor_test");
+    const auto tmpRoot = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("schmerzette_editor_test");
     tmpRoot.deleteRecursively();
 
     std::unique_ptr<SchmerzAudioProcessor> p (static_cast<SchmerzAudioProcessor*> (createPluginFilter()));

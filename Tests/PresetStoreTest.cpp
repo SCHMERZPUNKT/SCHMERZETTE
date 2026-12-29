@@ -1,4 +1,4 @@
-// Builds with -DSCHMERZCS_JUCE_TESTS=ON. Preset storage against the real processor's parameters, in a temporary folder.
+// Builds with -DSCHMERZETTE_JUCE_TESTS=ON. Preset storage against the real processor's parameters, in a temporary folder.
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "presets/PresetStore.h"
 #include "processor/SchmerzAudioProcessor.h"
@@ -13,7 +13,7 @@ using schmerz::presets::PresetStore;
 int main()
 {
     juce::ScopedJuceInitialiser_GUI init;
-    const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("schmerzcs_preset_test");
+    const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("schmerzette_preset_test");
     root.deleteRecursively();
     PresetStore store (root);
 
