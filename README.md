@@ -177,12 +177,15 @@ face and reel sheets are images in `Resources/Images`; the two reels are 12 x 12
 
 ## Credits and licences
 
-- Built with [JUCE](https://juce.com) 7.0.8, which is licensed under AGPLv3 or a commercial licence. Check that your use
-  fits one of them before you distribute a build.
+- SCHMERZ-CS is free software under the [GNU Affero General Public License v3.0](LICENSE): you may use, study, change and
+  share it, including builds, as long as what you distribute stays under the same licence with its source. This is also the
+  licence JUCE is used under here.
+- Built with [JUCE](https://juce.com) 7.0.8, which is licensed under AGPLv3 or a commercial licence. This repository does
+  not include JUCE.
 - Fonts: [Barlow](https://github.com/jpt/barlow) (preset bar) and
   [Schibsted Grotesk](https://github.com/schibsted/schibsted-grotesk) (labels), both under the SIL Open Font License 1.1;
   the licence texts are in `Resources/Fonts/`.
-- The SCHMERZPUNKT emblem and the SCHMERZ CS logotype are SCHMERZPUNKT's.
-- This repository does not have a licence file yet.
+- The licence covers the files in this repository, the emblem and logotype images included. The SCHMERZPUNKT and SCHMERZ CS
+  names remain SCHMERZPUNKT's: a modified version should not present itself as the original.
 
 &copy; SCHMERZPUNKT &middot; [schmerz.pk](https://schmerz.pk)
