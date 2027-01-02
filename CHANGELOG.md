@@ -12,6 +12,10 @@ format, and a patch bump is for fixes only).
   CMake targets and test options, window logotype and repository all changed. To a host this is a different plugin: sessions
   that used SCHMERZ-CS 0.1.0 will not find it, and presets move to `~/Library/SCHMERZETTE/Presets`.
 
+- New look: the deck is now a 3D render (brushed steel, machined knobs, cream keys, a cassette in its bay) instead of a flat
+  drawing. The window grows to 1440 x 740 (aspect ratio 1440:740), keys show a pressed render when on, and the knobs are
+  the render with a turning pointer. Parameters, presets and state are unchanged.
+
 ### Fixed
 - Wow and flutter: the phase wrap could loop forever on an infinite or very large phase (for example a sample rate of 0),
   which would freeze the audio thread. It now restarts at 0 or wraps with `fmod`, and a test covers it.

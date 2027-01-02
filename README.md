@@ -4,7 +4,7 @@ A cassette-tape effect plugin (VST3) by [SCHMERZPUNKT](https://schmerz.pk). It r
 flaws and saturation: wow and flutter, noise, dropouts, a tape-style EQ, mono folding, five kinds of distortion, and a
 limiter at the end. The editor is a tape deck, with reels that turn, two VU meters that follow the output, and a preset bar.
 
-![The SCHMERZETTE editor: a tape deck with a cassette, two VU meters, knobs, keys and a preset bar](docs/editor.png)
+![The SCHMERZETTE editor: a rendered tape deck with a cassette, two VU meters, knobs, keys and a preset bar](docs/editor.png)
 
 Built on [JUCE](https://juce.com) 7.0.8, in C++17.
 
@@ -172,8 +172,10 @@ Tests/                see above
 CHANGELOG.md          what changed in each version
 ```
 
-The editor is laid out on a fixed 1440 x 676 canvas in `Skin.h` and scaled as a whole. The faceplate, cassette, dial, VU
-face and reel sheets are images in `Resources/Images`; the two reels are 12 x 12 sprite sheets of 144 frames.
+The editor is laid out on a fixed 1440 x 740 canvas in `Skin.h` (a 56 px preset bar above a 1440 x 684 deck) and scaled as a
+whole. The deck is a rendered picture, `Resources/Images/scene.jpg`, at twice the design size. The code draws only what
+moves: knob pointers, pressed keys (`keys_down.jpg` and `keys_up.jpg` are the same render with every key pressed, and a
+pressed key swaps in its piece of them), the reels (12 x 12 sprite sheets of 144 frames), VU needles and the printed words.
 
 ## Credits and licences
 

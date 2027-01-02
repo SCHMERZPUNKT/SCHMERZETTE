@@ -1,15 +1,17 @@
-// The editor's controls and display parts. All sizes are in design pixels; the whole editor is scaled by a transform.
+// The editor's controls and display parts. All sizes are in design pixels; the whole editor is scaled by a transform. The deck itself is a
+// rendered picture (Skin::scene), so the controls draw only what moves: knob pointers, pressed keys, reels, needles and a few printed words.
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "Skin.h"
 
 namespace schmerz::gui
 {
-// A rotary control drawn as the dial image with a dark pointer. The slider is attached to a parameter by the editor.
+// A rotary control. The knob body is part of the render, so only the pointer is drawn: a dark bar from radius a to radius b of the cap.
+// `centre` is where the cap's centre is in this component's own coordinates (the component's bounds are whole pixels, the cap is not).
 class DialKnob final : public juce::Slider
 {
 public:
-    DialKnob (const Skin& s, bool bigKnob) : skin (s), big (bigKnob)
+    explicit DialKnob (const layout::KnobSpec& spec) : radius (spec.r), big (layout::isBig (spec))
     {
         setSliderStyle (juce::Slider::RotaryVerticalDrag);
         setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
@@ -18,26 +20,32 @@ public:
         setWantsKeyboardFocus (false);
     }
 
+    void setCentre (juce::Point<float> c) { centre = c; }
+
     void paint (juce::Graphics& g) override
     {
-        auto b = getLocalBounds().toFloat();
-        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImage (skin.dial, b);
-        const auto c = b.getCentre();
+        const float a = big ? 0.66f : 0.40f, b = 0.93f, w = big ? 4.6f : 2.7f;
         const float prop = (float) valueToProportionOfLength (getValue());
-        const float angle = juce::degreesToRadians (-135.0f + prop * 270.0f);
+        const auto rot = juce::AffineTransform::rotation (juce::degreesToRadians (-135.0f + prop * 270.0f), centre.x, centre.y);
+        const juce::Rectangle<float> bar (centre.x - w * 0.5f, centre.y - b * radius, w, (b - a) * radius);
         juce::Path p;
-        p.addRoundedRectangle (c.x - 1.5f, b.getY() + b.getHeight() * (big ? 0.03f : 0.04f), 3.0f, b.getHeight() * (big ? 0.11f : 0.25f), 2.0f);
-        g.setColour (juce::Colour (0xff1d1d1c));
-        g.fillPath (p, juce::AffineTransform::rotation (angle, c.x, c.y));
+        p.addRoundedRectangle (bar, 2.0f);
+        juce::FillType fill (juce::ColourGradient (juce::Colour (0xff050506), bar.getX(), 0.0f, juce::Colour (0xff26272a), bar.getRight(), 0.0f, false));
+        fill.transform = rot;   // the shading turns with the pointer
+        g.setFillType (fill);
+        g.fillPath (p, rot);
+        g.setColour (juce::Colours::white.withAlpha (0.28f));
+        g.strokePath (p, juce::PathStrokeType (0.5f), rot);
     }
 
 private:
-    const Skin& skin;
+    float radius;
     bool big;
+    juce::Point<float> centre;
 };
 
-// A cream key. A toggle shows its lamp when on; a momentary key (prev / next) only goes down while pressed.
+// A key's hit area. It draws nothing itself: the row it belongs to draws the pressed look. A toggle is "on" while its state is on, a
+// momentary key (previous / next) while the mouse holds it down.
 class KeyButton final : public juce::Button
 {
 public:
@@ -47,65 +55,148 @@ public:
         setWantsKeyboardFocus (false);
     }
 
-    void paintButton (juce::Graphics& g, bool, bool isDown) override
-    {
-        const bool on = latches && getToggleState();
-        drawKey (g, getLocalBounds().toFloat(), 6.0f, on || (! latches && isDown), 17.0f, on);
-    }
+    bool isPressedLook() const { return latches ? getToggleState() : isDown(); }
+
+    std::function<void()> onChange;
+
+    void paintButton (juce::Graphics&, bool, bool) override {}
+    void buttonStateChanged() override { if (onChange) onChange(); }
 
 private:
     bool latches;
 };
 
-// A row of keys that selects one value of a choice parameter, with the chosen key's name underneath.
-class SelectorStrip final : public juce::Component
+// A row of keys drawn from the render. A pressed key swaps in the matching piece of a second render in which the key is down: each half
+// of it comes from the render that agrees with the neighbour on that side (down: that one is pressed too, up: it is raised).
+class KeyRowBase : public juce::Component
 {
 public:
-    SelectorStrip (const Skin& s, juce::AudioParameterChoice& choiceParam, const layout::SelectorSpec& spec)
-        : skin (s), count (spec.count),
-          attachment (choiceParam, [this] (float v) { index = juce::roundToInt (v); repaint(); })
+    KeyRowBase (const Skin& s, int rowIndex, juce::Rectangle<float> extra = {}) : skin (s), row (rowIndex), count (layout::keyCounts[rowIndex])
     {
-        for (int i = 0; i < count; ++i) { labels.add (spec.labels[i]); names.add (spec.names[i]); }
-        attachment.sendInitialUpdate();
-        setTitle (spec.title);
+        auto area = rectOf (0);
+        for (int i = 1; i < count; ++i) area = area.getUnion (rectOf (i));
+        if (! extra.isEmpty()) area = area.getUnion (extra);
+        const auto outer = area.getSmallestIntegerContainer();
+        origin = outer.getPosition().toFloat();
+        setBounds (outer.translated (0, (int) layout::faceTop));
+    }
+
+    // Repaint if the pressed pattern changed.
+    void refresh()
+    {
+        unsigned mask = 0;
+        for (int i = 0; i < count; ++i) if (isOn (i)) mask |= 1u << i;
+        if (mask != lastMask) { lastMask = mask; repaint(); }
     }
 
     void paint (juce::Graphics& g) override
     {
-        const auto slot = juce::Rectangle<float> (0.0f, 0.0f, layout::selectorW, 34.0f);
-        drawSlot (g, slot, 7.0f);
+        g.addTransform (juce::AffineTransform::translation (-origin.x, -origin.y));
+        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
         for (int i = 0; i < count; ++i)
-            drawKey (g, keyRect (i), 4.0f, i == index, 8.0f, i == index);
-        g.setColour (col::ink);
-        g.setFont (skin.label (12.0f));
+            if (isOn (i))
+            {
+                const bool leftDown = i == 0 || isOn (i - 1), rightDown = i == count - 1 || isOn (i + 1);
+                const auto r = rectOf (i);
+                g.drawImage (sprite (i, leftDown, rightDown), r);
+            }
+        paintExtra (g);
+    }
+
+protected:
+    virtual bool isOn (int key) const = 0;
+    virtual void paintExtra (juce::Graphics&) {}   // drawn in scene coordinates
+
+    juce::Rectangle<float> rectOf (int i) const { const auto& k = layout::keyRects[row][i]; return { k.x, k.y, k.w, k.h }; }
+    juce::Rectangle<int> localRect (int i) const { return rectOf (i).translated (-origin.x, -origin.y).getSmallestIntegerContainer(); }
+
+    const Skin& skin;
+    const int row, count;
+    juce::Point<float> origin;
+
+private:
+    // The pressed key as a picture of its own, cut from the two renders at their full resolution (2 px per design pixel, and every key's
+    // edges fall on whole pixels), so the two halves meet exactly. Built when first needed, 4 variants per key at most.
+    const juce::Image& sprite (int i, bool leftDown, bool rightDown)
+    {
+        auto& img = sprites[(size_t) i][(leftDown ? 1u : 0u) | (rightDown ? 2u : 0u)];
+        if (! img.isValid())
+        {
+            const auto r = rectOf (i);
+            const int x = juce::roundToInt (r.getX() * 2.0f), y = juce::roundToInt (r.getY() * 2.0f), w = juce::roundToInt (r.getWidth() * 2.0f), h = juce::roundToInt (r.getHeight() * 2.0f);
+            const int wl = w / 2;
+            img = juce::Image (juce::Image::ARGB, w, h, true);
+            juce::Graphics gi (img);
+            gi.drawImage (leftDown ? skin.keysDown : skin.keysUp, 0, 0, wl, h, x, y, wl, h);
+            gi.drawImage (rightDown ? skin.keysDown : skin.keysUp, wl, 0, w - wl, h, x + wl, y, w - wl, h);
+        }
+        return img;
+    }
+
+    unsigned lastMask = 0;
+    std::array<std::array<juce::Image, 4>, 6> sprites;
+};
+
+// One of the toggle rows (or previous / next): a hit button per key, attached to parameters by the editor.
+class KeyStrip final : public KeyRowBase
+{
+public:
+    KeyStrip (const Skin& s, int rowIndex, bool latching, const juce::String* names) : KeyRowBase (s, rowIndex)
+    {
         for (int i = 0; i < count; ++i)
         {
-            auto k = keyRect (i);
-            g.drawText (labels[i], juce::Rectangle<float> (k.getX(), 40.0f, k.getWidth(), 15.0f), juce::Justification::centred, false);
+            auto* b = buttons.add (new KeyButton (names[i], latching));
+            b->setTitle (names[i]);
+            b->onChange = [this] { refresh(); };
+            addAndMakeVisible (b);
+            b->setBounds (localRect (i));
         }
-        g.drawText (names[juce::jlimit (0, count - 1, index)], juce::Rectangle<float> (0.0f, 59.0f, layout::selectorW, 15.0f), juce::Justification::centred, false);
+    }
+
+    KeyButton& button (int i) { return *buttons[i]; }
+    bool isOn (int key) const override { return buttons[key]->isPressedLook(); }
+
+private:
+    juce::OwnedArray<KeyButton> buttons;
+};
+
+// A row of keys that selects one value of a choice parameter, with the chosen key's name underneath.
+class SelectorStrip final : public KeyRowBase
+{
+public:
+    SelectorStrip (const Skin& s, juce::AudioParameterChoice& choiceParam, const layout::SelectorSpec& spec, int rowIndex)
+        : KeyRowBase (s, rowIndex, { spec.x, layout::selectorNameY, layout::selectorW, 15.0f }), nameX (spec.x),
+          attachment (choiceParam, [this] (float v) { index = juce::roundToInt (v); refresh(); repaint(); })
+    {
+        for (int i = 0; i < count; ++i) names.add (spec.names[i]);
+        attachment.sendInitialUpdate();
+        setTitle (spec.title);
     }
 
     void mouseDown (const juce::MouseEvent& e) override
     {
         for (int i = 0; i < count; ++i)
-            if (keyRect (i).expanded (1.0f, 3.0f).contains (e.position)) { attachment.setValueAsCompleteGesture ((float) i); return; }
+            if (localRect (i).toFloat().expanded (1.0f, 3.0f).contains (e.position)) { attachment.setValueAsCompleteGesture ((float) i); return; }
+    }
+
+    bool isOn (int key) const override { return key == index; }
+
+protected:
+    void paintExtra (juce::Graphics& g) override
+    {
+        g.setColour (col::ink);
+        g.setFont (skin.label (12.0f));
+        g.drawText (names[juce::jlimit (0, count - 1, index)], juce::Rectangle<float> (nameX, layout::selectorNameY, layout::selectorW, 15.0f), juce::Justification::centred, false);
     }
 
 private:
-    juce::Rectangle<float> keyRect (int i) const
-    {
-        const float w = (layout::selectorW - 6.0f - 2.0f * (float) (count - 1)) / (float) count;
-        return { 3.0f + (float) i * (w + 2.0f), 3.0f, w, 28.0f };
-    }
-
-    const Skin& skin;
-    int count, index = 0;
-    juce::StringArray labels, names;
+    float nameX;
+    int index = 0;
+    juce::StringArray names;
     juce::ParameterAttachment attachment;
 };
 
-// One of the cassette's two reels: a frame of a 12 x 12 sheet (144 frames, 2.5 degrees apart).
+// One of the cassette's two reels: a frame of a 12 x 12 sheet (144 frames, 2.5 degrees apart), shown through a round window.
 class ReelView final : public juce::Component
 {
 public:
@@ -120,6 +211,9 @@ public:
     void paint (juce::Graphics& g) override
     {
         const int cell = image.getWidth() / 12;
+        juce::Path window;
+        window.addEllipse (1.0f, 1.0f, 82.0f, 82.0f);   // circle of radius 41 round the centre
+        g.reduceClipRegion (window, {});
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
         g.drawImage (image, 0, 0, getWidth(), getHeight(), (frame % 12) * cell, (frame / 12) * cell, cell, cell);
     }
@@ -137,7 +231,7 @@ public:
     void setText (const juce::String& t) { if (t != text) { text = t; repaint(); } }
     void paint (juce::Graphics& g) override
     {
-        g.setColour (juce::Colour (0xff1f2023));
+        g.setColour (col::ink);
         g.setFont (skin.label (13.0f));
         g.drawText (text, getLocalBounds().toFloat(), juce::Justification::centredLeft, true);
     }
@@ -147,11 +241,17 @@ private:
     juce::String text;
 };
 
-// A VU meter: the printed face and a needle. Needle angles are degrees from straight up; the scale runs from about -38 (-20 VU) to +45 (+3 VU).
+// A VU meter: a needle (with a soft shadow) and the reflection on the glass, over the housing in the render. Needle angles are degrees
+// from straight up; the scale runs from about -38 (-20 VU) to +45 (+3 VU). Drawn on the design's 186 x 186 grid.
 class VuMeter final : public juce::Component
 {
 public:
-    VuMeter (const Skin& s, const juce::String& caption) : skin (s), name (caption) { setInterceptsMouseClicks (false, false); }
+    // `at`: the meter's top left in scene coordinates; `clipX`: left edge of the window the needle moves in; `glassX`: left edge of the glass.
+    VuMeter (juce::Point<float> at, float clipX, float glassX) : offset (at.x - std::floor (at.x), at.y - std::floor (at.y)), clipLeft (clipX), glassLeft (glassX)
+    {
+        setInterceptsMouseClicks (false, false);
+        setBounds ((int) std::floor (at.x), (int) std::floor (at.y) + (int) layout::faceTop, 188, 188);
+    }
 
     void setAngle (float deg) { if (std::abs (deg - angle) > 0.05f) { angle = deg; repaint(); } }
 
@@ -173,43 +273,49 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
-        g.drawImage (skin.vu, getLocalBounds().toFloat());
-        g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 186.0f));   // the rest is drawn on a 186 x 186 grid
+        g.addTransform (juce::AffineTransform::scale (185.29f / 186.0f).translated (offset.x, offset.y));
+        const juce::Point<float> pivot (93.0f, 126.0f);
+        const auto rot = juce::AffineTransform::rotation (juce::degreesToRadians (angle), pivot.x, pivot.y);
+        juce::Path needle, shadowNeedle;
+        needle.startNewSubPath (pivot);
+        needle.lineTo (93.0f, 39.0f);
+        shadowNeedle.startNewSubPath (pivot);
+        shadowNeedle.lineTo (93.0f, 40.0f);
         {
             juce::Graphics::ScopedSaveState ss (g);
-            g.reduceClipRegion (16, 18, 154, 98);
-            const juce::Point<float> pivot (93.0f, 126.0f);
-            const auto rot = juce::AffineTransform::rotation (juce::degreesToRadians (angle), pivot.x, pivot.y);
-            juce::Path needle;
-            needle.startNewSubPath (pivot);
-            needle.lineTo (93.0f, 39.0f);
-            g.setColour (juce::Colour (0xff1a0e00).withAlpha (0.28f));
-            g.strokePath (needle, juce::PathStrokeType (1.8f), rot.followedBy (juce::AffineTransform::translation (1.6f, 2.2f)));
-            g.setColour (juce::Colour (0xff16100c));
-            g.strokePath (needle, juce::PathStrokeType (1.0f), rot);
-            juce::ColourGradient glass (juce::Colours::white.withAlpha (0.2f), 16.0f, 18.0f, juce::Colours::transparentWhite, 170.0f, 116.0f, false);
-            glass.addColour (0.36, juce::Colours::white.withAlpha (0.03f));
-            glass.addColour (0.365, juce::Colours::transparentWhite);
-            g.setGradientFill (glass);
-            g.fillRect (16.0f, 18.0f, 154.0f, 98.0f);
+            g.reduceClipRegion (juce::Rectangle<float> (clipLeft, 20.49f, 153.53f, 95.81f).getSmallestIntegerContainer());
+            const auto shift = juce::AffineTransform::translation (2.6f, 3.4f);
+            g.setColour (juce::Colour (0xff2a1600).withAlpha (0.14f));   // a soft shadow: three strokes of falling strength
+            g.strokePath (shadowNeedle, juce::PathStrokeType (3.4f), rot.followedBy (shift));
+            g.setColour (juce::Colour (0xff2a1600).withAlpha (0.18f));
+            g.strokePath (shadowNeedle, juce::PathStrokeType (2.4f), rot.followedBy (shift));
+            g.setColour (juce::Colour (0xff2a1600).withAlpha (0.16f));
+            g.strokePath (shadowNeedle, juce::PathStrokeType (1.6f), rot.followedBy (shift));
+            g.setColour (juce::Colour (0xff120d09));
+            g.strokePath (needle, juce::PathStrokeType (1.15f), rot);
         }
-        g.setColour (juce::Colour (0xff101112));
-        g.fillEllipse (85.0f, 147.0f, 16.0f, 16.0f);
-        g.setColour (juce::Colours::white.withAlpha (0.55f));
-        g.strokePath (svgPath ("M85.5 158a8 8 0 0 0 15 0"), juce::PathStrokeType (0.8f));
-        g.setColour (col::ink);
-        g.setFont (skin.label (12.0f, 0.04f));
-        g.drawText (name, juce::Rectangle<float> (0.0f, 165.0f, 186.0f, 15.0f), juce::Justification::centred, false);
+        // the glass: stripes of white across the meter, in the box's own skewed gradient space
+        juce::ColourGradient glass (juce::Colours::white.withAlpha (0.20f), 0.0f, 0.0f, juce::Colours::transparentWhite, 1.0f, 0.9f, false);
+        glass.addColour (0.30, juce::Colours::white.withAlpha (0.07f));
+        glass.addColour (0.305, juce::Colours::transparentWhite);
+        glass.addColour (0.62, juce::Colours::transparentWhite);
+        glass.addColour (0.625, juce::Colours::white.withAlpha (0.05f));
+        glass.addColour (0.74, juce::Colours::white.withAlpha (0.02f));
+        glass.addColour (0.745, juce::Colours::transparentWhite);
+        const juce::Rectangle<float> box (glassLeft, -2.78f, 174.46f, 119.69f);
+        juce::FillType fill (glass);
+        fill.transform = juce::AffineTransform::scale (box.getWidth(), box.getHeight()).translated (box.getX(), box.getY());
+        g.setFillType (fill);
+        g.fillRect (box);
     }
 
 private:
-    const Skin& skin;
-    juce::String name;
+    juce::Point<float> offset;
+    float clipLeft, glassLeft;
     float angle = -45.0f;
 };
 
-// Everything that never changes: faceplate, cassette bay, key recesses and their labels, headers, dial scale, brand.
+// Everything that never changes: the rendered deck and the words printed on it (headers, key and knob names, scale, model line).
 class Background final : public juce::Component
 {
 public:
@@ -217,118 +323,27 @@ public:
 
     void paint (juce::Graphics& g) override
     {
-        using juce::Rectangle;
         g.fillAll (col::panel);
         g.setImageResamplingQuality (juce::Graphics::highResamplingQuality);
+        g.drawImage (skin.scene, juce::Rectangle<float> (0.0f, layout::faceTop, (float) layout::width, (float) layout::height - layout::faceTop));
 
-        // faceplate
-        const Rectangle<float> face (0.0f, layout::faceTop, (float) layout::width, (float) layout::height - layout::faceTop);
-        g.drawImage (skin.face, face);
-        g.setColour (juce::Colours::white.withAlpha (0.7f));
-        g.drawRect (face, 1.0f);
-        g.setGradientFill (juce::ColourGradient (juce::Colours::transparentBlack, 0, face.getBottom() - 5.0f, juce::Colours::black.withAlpha (0.1f), 0, face.getBottom(), false));
-        g.fillRect (face.withTop (face.getBottom() - 5.0f));
-
-        drawBay (g);
-        drawKeyRecesses (g);
-        drawMeterShadows (g);
-
+        g.addTransform (juce::AffineTransform::translation (0.0f, layout::faceTop));   // from here on: scene coordinates
+        g.setColour (col::ink);
         for (auto& h : layout::headers) drawHeader (g, h.x, h.y, h.w, h.text);
-        for (auto& s : layout::selectors) drawHeader (g, s.x, 548.0f, layout::selectorW, s.title);
+        drawKeyLabels (g);
+        drawKnobLabels (g);
         drawMixScale (g);
-        drawKnobBases (g);
-        drawBrand (g);
+
+        g.setColour (col::ink);
+        g.setFont (skin.label (12.0f));
+        g.drawText ("left", juce::Rectangle<float> (734.59f, 207.84f, 80.0f, 15.0f), juce::Justification::centred, false);
+        g.drawText ("right", juce::Rectangle<float> (944.85f, 207.84f, 80.0f, 15.0f), juce::Justification::centred, false);
+        g.setFont (skin.label (13.0f));
+        g.drawText ("stereo cassette tape deck", juce::Rectangle<float> (1200.0f, 86.0f, 240.0f, 15.0f), juce::Justification::centredLeft, false);
+        g.drawText ("model se-1", juce::Rectangle<float> (1200.0f, 104.0f, 240.0f, 15.0f), juce::Justification::centredLeft, false);
     }
 
 private:
-    void drawBay (juce::Graphics& g) const
-    {
-        const auto bay = svgPath ("M0 128a16 16 0 0 1 16-16H22V14a10 10 0 0 1 10-10H388a10 10 0 0 1 10 10V112H404a16 16 0 0 1 16 16V212a16 16 0 0 1-16 16H16a16 16 0 0 1-16-16Z");
-        const float ox = 44.0f, oy = layout::faceTop + 40.0f;
-        g.setColour (juce::Colours::white.withAlpha (0.7f));
-        g.fillPath (bay, juce::AffineTransform::translation (ox, oy + 1.5f));
-        g.setColour (juce::Colour (0xff161615));
-        g.fillPath (bay, juce::AffineTransform::translation (ox, oy));
-        g.setGradientFill (juce::ColourGradient (juce::Colour (0xff1c1c1b), 0, oy + 116.0f, juce::Colour (0xff383836), 0, oy + 224.0f, false));
-        g.fillRoundedRectangle (ox + 4.0f, oy + 116.0f, 412.0f, 108.0f, 12.0f);
-        g.setColour (juce::Colour (0xff121211));
-        g.fillRect (ox + 24.0f, oy + 110.0f, 372.0f, 118.0f);
-
-        // the cassette
-        juce::Path card;
-        const juce::Rectangle<float> cr (ox + 32.0f, oy + 9.0f, 356.0f, 222.5f);
-        card.addRoundedRectangle (cr, 9.0f);
-        juce::DropShadow (juce::Colours::black.withAlpha (0.7f), 6, { 0, 3 }).drawForPath (g, card);
-        {
-            juce::Graphics::ScopedSaveState ss (g);
-            g.reduceClipRegion (card, {});
-            g.drawImage (skin.cassette, cr);
-        }
-
-        // the ledges over the cassette
-        auto ledge = [&] (juce::Rectangle<float> area) { juce::ColourGradient gr (juce::Colour (0xff454543), 0, area.getY(), juce::Colour (0xff282827), 0, area.getBottom(), false);
-                                                         gr.addColour (0.2, juce::Colour (0xff363634)); return gr; };
-        juce::Path top;
-        top.addRoundedRectangle (ox + 177.0f, oy, 66.0f, 16.0f, 3.0f);
-        g.setGradientFill (ledge ({ ox + 177.0f, oy, 66.0f, 16.0f }));
-        g.fillPath (top);
-        const auto lower = svgPath ("M10 229H410V252H403V263a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5V252H10Z");
-        g.setGradientFill (ledge ({ ox, oy + 229.0f, 420.0f, 39.0f }));
-        g.fillPath (lower, juce::AffineTransform::translation (ox, oy));
-        g.setColour (juce::Colours::black.withAlpha (0.35f));
-        g.drawLine (ox + 17.0f, oy + 252.5f, ox + 403.0f, oy + 252.5f, 1.0f);
-    }
-
-    void drawKeyRecesses (juce::Graphics& g) const
-    {
-        g.setColour (col::ink);
-        g.setFont (skin.label (12.0f));
-        drawSlot (g, { 44.0f, 396.0f, 420.0f, 72.0f }, 9.0f);
-        const float keyW = (414.0f - 15.0f) / 6.0f;
-        for (int i = 0; i < 6; ++i)
-        {
-            g.setColour (col::ink);
-            g.drawText (layout::mainKeys[i].label, juce::Rectangle<float> (47.0f + (float) i * (keyW + 3.0f), 477.0f, keyW, 15.0f), juce::Justification::centred, false);
-        }
-        const float ys[] = { 96.0f, 196.0f }, labelY[] = { 174.0f, 274.0f };
-        for (int row = 0; row < 2; ++row)
-        {
-            drawSlot (g, { 516.0f, ys[row], 140.0f, 70.0f }, 9.0f);
-            const float w = (134.0f - 3.0f) * 0.5f;
-            for (int k = 0; k < 2; ++k)
-            {
-                const juce::Rectangle<float> cell (519.0f + (float) k * (w + 3.0f), labelY[row], w, 15.0f);
-                const juce::String text = row == 0 ? (k == 0 ? "prev" : "next") : layout::modeKeys[k].label;
-                const float tw = skin.label (12.0f).getStringWidthFloat (text);
-                const bool back = row == 0 && k == 0, fwd = row == 0 && k == 1;
-                const float total = tw + ((back || fwd) ? 20.0f : 0.0f);
-                float x = cell.getCentreX() - total * 0.5f;
-                g.setColour (col::ink);
-                if (back) { drawSeek (g, x, cell.getY() + 3.0f, true); x += 20.0f; }
-                g.setFont (skin.label (12.0f));
-                g.drawText (text, juce::Rectangle<float> (x, cell.getY(), tw + 2.0f, 15.0f), juce::Justification::centredLeft, false);
-                if (fwd) drawSeek (g, x + tw + 5.0f, cell.getY() + 3.0f, false);
-            }
-        }
-    }
-
-    static void drawSeek (juce::Graphics& g, float x, float y, bool back)
-    {
-        g.setColour (juce::Colour (0xff3b3c40));
-        g.fillPath (svgPath (back ? "M7 0V9L0 4.5ZM15 0V9L8 4.5Z" : "M0 0V9L7 4.5ZM8 0V9L15 4.5Z"), juce::AffineTransform::translation (x, y));
-    }
-
-    void drawMeterShadows (juce::Graphics& g) const
-    {
-        for (float x : { 680.0f, 888.0f })
-        {
-            juce::Path p;
-            p.addRoundedRectangle (x, layout::faceTop + 40.0f, 188.0f, 188.0f, 3.0f);
-            juce::DropShadow (juce::Colours::black.withAlpha (0.38f), 7, { 0, 4 }).drawForPath (g, p);
-            juce::DropShadow (juce::Colours::black.withAlpha (0.4f), 2, { 0, 1 }).drawForPath (g, p);
-        }
-    }
-
     void drawHeader (juce::Graphics& g, float x, float y, float w, const juce::String& text) const
     {
         const auto font = skin.label (13.0f);
@@ -346,45 +361,69 @@ private:
         g.drawText (text, juce::Rectangle<float> (x, y, w, 15.0f), juce::Justification::centred, false);
     }
 
+    // The word under each key; previous / next carry a seek arrow on the side they point to.
+    void drawKeyLabels (juce::Graphics& g) const
+    {
+        const auto font = skin.label (12.0f);
+        for (int row = 0; row < layout::rowCount; ++row)
+            for (int i = 0; i < layout::keyCounts[row]; ++i)
+            {
+                const auto& k = layout::keyRects[row][i];
+                juce::String text;
+                switch (row)
+                {
+                    case layout::rowMain: text = layout::mainKeys[i].label; break;
+                    case layout::rowStep: text = i == 0 ? "prev" : "next"; break;
+                    case layout::rowMode: text = layout::modeKeys[i].label; break;
+                    default: text = layout::selectors[row - layout::rowType].labels[i]; break;
+                }
+                const bool back = row == layout::rowStep && i == 0, fwd = row == layout::rowStep && i == 1;
+                const float tw = font.getStringWidthFloat (text), total = tw + ((back || fwd) ? 20.0f : 0.0f);
+                float x = k.lx - total * 0.5f;
+                g.setColour (col::ink);
+                g.setFont (font);
+                if (back) { drawSeek (g, x, k.ly + 3.0f, true); x += 20.0f; }
+                g.drawText (text, juce::Rectangle<float> (x, k.ly, tw + 2.0f, 15.0f), juce::Justification::centredLeft, false);
+                if (fwd) drawSeek (g, x + tw + 5.0f, k.ly + 3.0f, false);
+            }
+    }
+
+    static void drawSeek (juce::Graphics& g, float x, float y, bool back)
+    {
+        g.setColour (juce::Colour (0xff1b1c1e));
+        g.fillPath (svgPath (back ? "M7 0V9L0 4.5ZM15 0V9L8 4.5Z" : "M0 0V9L7 4.5ZM8 0V9L15 4.5Z"), juce::AffineTransform::translation (x, y));
+    }
+
+    void drawKnobLabels (juce::Graphics& g) const
+    {
+        g.setColour (col::ink);
+        g.setFont (skin.label (12.0f, 0.03f));
+        for (auto& k : layout::knobs)
+            if (juce::String (k.label).isNotEmpty())
+                g.drawText (k.label, juce::Rectangle<float> (k.lx - 34.0f, k.ly + 11.0f, 68.0f, 15.0f), juce::Justification::centred, false);
+    }
+
+    // Tick marks round the big knob; the part the knob's overhang covers (a stadium shape) is left out.
     void drawMixScale (juce::Graphics& g) const
     {
-        g.setColour (juce::Colour (0xff2b2c2f));
-        g.strokePath (svgPath (art::mixTicks), juce::PathStrokeType (1.4f), juce::AffineTransform::translation (1126.0f, layout::faceTop + 272.0f));
-        g.setColour (col::ink);
-        g.setFont (skin.label (13.0f));
-        g.drawText ("dry", juce::Rectangle<float> (1141.0f, layout::faceTop + 510.0f, 50.0f, 15.0f), juce::Justification::centred, false);
-        g.drawText ("wet", juce::Rectangle<float> (1341.0f, layout::faceTop + 510.0f, 50.0f, 15.0f), juce::Justification::centred, false);
-    }
-
-    void drawKnobBases (juce::Graphics& g) const
-    {
-        for (auto& k : layout::knobs)
         {
-            juce::Path p;
-            p.addEllipse (k.cx - k.size * 0.5f, k.cy - k.size * 0.5f, k.size, k.size);
-            juce::DropShadow (juce::Colours::black.withAlpha (0.55f), 8, { 0, 5 }).drawForPath (g, p);
-            g.setColour (juce::Colours::white.withAlpha (0.5f));
-            g.fillEllipse (k.cx - k.size * 0.5f, k.cy - k.size * 0.5f + 1.0f, k.size, k.size);
-            if (juce::String (k.label).isNotEmpty())
-            {
-                g.setColour (col::ink);
-                g.setFont (skin.label (12.0f, 0.03f));
-                g.drawText (k.label, juce::Rectangle<float> (k.cx - 34.0f, k.cy + k.size * 0.5f + 7.0f, 68.0f, 15.0f), juce::Justification::centred, false);
-            }
+            juce::Graphics::ScopedSaveState ss (g);
+            const juce::Point<float> a (150.0f, 150.0f), b (173.66f, 130.76f);
+            const float radius = 101.16f, len = a.getDistanceFrom (b);
+            juce::Path stadium, visible;
+            stadium.addRoundedRectangle (-radius, -radius, len + 2.0f * radius, 2.0f * radius, radius);
+            visible.setUsingNonZeroWinding (false);   // even-odd: the square minus the stadium
+            visible.addRectangle (0.0f, 0.0f, 300.0f, 300.0f);
+            visible.addPath (stadium, juce::AffineTransform::rotation (std::atan2 (b.y - a.y, b.x - a.x)).translated (a.x, a.y));
+            const auto place = juce::AffineTransform::translation (1116.0f, 286.0f);
+            g.reduceClipRegion (visible, place);
+            g.setColour (juce::Colour (0xff1b1c1e));
+            g.strokePath (svgPath (art::mixTicks), juce::PathStrokeType (1.4f), place);
         }
-    }
-
-    void drawBrand (juce::Graphics& g) const
-    {
-        g.setColour (juce::Colour (0xff16171a));
-        const float es = 46.0f / 647.0f;
-        g.fillPath (svgPath (art::emblem), juce::AffineTransform::translation (-300.0f, -106.0f).scaled (es).translated (1136.0f, layout::faceTop + 40.0f));
-        const float ws = 198.0f / 6427.0f;   // the logotype's viewBox is 6427 wide (see Artwork.h)
-        g.fillPath (svgPath (art::wordmark), juce::AffineTransform::translation (-33.0f, 8.0f).scaled (ws).translated (1200.0f, layout::faceTop + 50.0f));
         g.setColour (col::ink);
         g.setFont (skin.label (13.0f));
-        g.drawText ("stereo cassette tape deck", juce::Rectangle<float> (1200.0f, layout::faceTop + 84.0f, 240.0f, 15.0f), juce::Justification::centredLeft, false);
-        g.drawText ("model se-1", juce::Rectangle<float> (1200.0f, layout::faceTop + 102.0f, 240.0f, 15.0f), juce::Justification::centredLeft, false);
+        g.drawText ("dry", juce::Rectangle<float> (1131.0f, 542.0f, 50.0f, 15.0f), juce::Justification::centred, false);
+        g.drawText ("wet", juce::Rectangle<float> (1351.0f, 542.0f, 50.0f, 15.0f), juce::Justification::centred, false);
     }
 
     const Skin& skin;

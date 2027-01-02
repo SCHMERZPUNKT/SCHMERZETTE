@@ -1,4 +1,4 @@
-// The plugin editor: a tape deck. Everything is laid out on a fixed 1440 x 676 canvas ("design pixels") that is scaled to the window,
+// The plugin editor: a tape deck. Everything is laid out on a fixed 1440 x 740 canvas ("design pixels") that is scaled to the window,
 // so the whole editor resizes with its aspect ratio kept. One control per host parameter (26) plus the preset bar.
 #pragma once
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -16,48 +16,56 @@ public:
         : juce::AudioProcessorEditor (p), proc (p), store (std::move (presetStore)),
           apvts (*p.getValueTreeState()),
           background (skin), bayLabel (skin), reelLeft (skin.reelLeft), reelRight (skin.reelRight),
-          vuLeft (skin, "left"), vuRight (skin, "right"), bar (skin, p, apvts, store)
+          vuLeft ({ 681.15f, 50.19f }, 16.07f, 6.54f), vuRight ({ 888.35f, 50.19f }, 15.43f, 9.52f), bar (skin, p, apvts, store)
     {
         addAndMakeVisible (panel);
         panel.setBounds (0, 0, layout::width, layout::height);
         auto add = [this] (juce::Component& c, juce::Rectangle<int> b) { panel.addAndMakeVisible (c); c.setBounds (b); };
+        const int top = (int) layout::faceTop;
 
         add (background, { 0, 0, layout::width, layout::height });
-        add (bayLabel, { 106, 244, 290, 20 });
-        add (reelLeft, { 142, 167, 76, 76 });
-        add (reelRight, { 291, 165, 76, 76 });
-        add (vuLeft, { 680, 96, 188, 188 });
-        add (vuRight, { 888, 96, 188, 188 });
+        add (bayLabel, { 115, top + 198, 290, 20 });
+        add (reelLeft, { 143, top + 120, 84, 84 });
+        add (reelRight, { 290, top + 118, 84, 84 });
+        panel.addAndMakeVisible (vuLeft);
+        panel.addAndMakeVisible (vuRight);
 
-        // Keys: the six main keys in the large recess, the two mode keys, and previous / next.
-        for (int i = 0; i < 6; ++i)
-            addToggleKey (layout::mainKeys[i], { 47 + juce::roundToInt ((float) i * 69.5f), 399, juce::roundToInt (66.5f), 66 });
-        for (int k = 0; k < 2; ++k)
-            addToggleKey (layout::modeKeys[k], { 519 + juce::roundToInt ((float) k * 68.5f), 199, 66, 64 });
-        prevKey.setTitle ("Previous preset");
-        nextKey.setTitle ("Next preset");
-        add (prevKey, { 519, 99, 66, 64 });
-        add (nextKey, { 588, 99, 66, 64 });
-        prevKey.onClick = [this] { bar.step (-1); };
-        nextKey.onClick = [this] { bar.step (+1); };
+        // Keys: the six main keys, previous / next, the two mode keys. Each row is one picture-swapping strip with a hit button per key.
+        juce::String mainNames[6], modeNames[2], stepNames[2] { "Previous preset", "Next preset" };
+        for (int i = 0; i < 6; ++i) mainNames[i] = layout::mainKeys[i].label;
+        for (int i = 0; i < 2; ++i) modeNames[i] = layout::modeKeys[i].label;
+        mainRow = std::make_unique<KeyStrip> (skin, layout::rowMain, true, mainNames);
+        stepRow = std::make_unique<KeyStrip> (skin, layout::rowStep, false, stepNames);
+        modeRow = std::make_unique<KeyStrip> (skin, layout::rowMode, true, modeNames);
+        for (auto* row : { mainRow.get(), stepRow.get(), modeRow.get() }) panel.addAndMakeVisible (*row);
+        for (int i = 0; i < 6; ++i) attachKey (mainRow->button (i), layout::mainKeys[i].paramId);
+        for (int i = 0; i < 2; ++i) attachKey (modeRow->button (i), layout::modeKeys[i].paramId);
+        stepRow->button (0).onClick = [this] { bar.step (-1); };
+        stepRow->button (1).onClick = [this] { bar.step (+1); };
 
+        int rowIndex = layout::rowType;
         for (auto& s : layout::selectors)
+        {
             if (auto* choice = dynamic_cast<juce::AudioParameterChoice*> (apvts.getParameter (s.paramId)))
             {
-                strips.add (new SelectorStrip (skin, *choice, s));
-                add (*strips.getLast(), { (int) s.x, (int) layout::selectorY, (int) layout::selectorW, (int) layout::selectorH });
+                strips.add (new SelectorStrip (skin, *choice, s, rowIndex));
+                panel.addAndMakeVisible (*strips.getLast());
             }
             else jassertfalse;
+            ++rowIndex;
+        }
 
         for (auto& k : layout::knobs)
             if (auto* param = apvts.getParameter (k.paramId))
             {
-                auto* knob = knobs.add (new DialKnob (skin, k.big));
+                auto* knob = knobs.add (new DialKnob (k));
                 knob->setTitle (juce::String (k.label).isNotEmpty() ? juce::String (k.label) : juce::String (param->getName (40)));
                 knobAttachments.add (new juce::SliderParameterAttachment (*param, *knob));
                 knob->setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
                 knob->setPopupDisplayEnabled (true, true, this);
-                add (*knob, juce::Rectangle<float> (k.cx - k.size * 0.5f, k.cy - k.size * 0.5f, k.size, k.size).toNearestInt());
+                const auto cap = juce::Rectangle<float> (k.cx - k.r, k.cy + layout::faceTop - k.r, 2.0f * k.r, 2.0f * k.r).getSmallestIntegerContainer();
+                add (*knob, cap);
+                knob->setCentre ({ k.cx - (float) cap.getX(), k.cy + layout::faceTop - (float) cap.getY() });
             }
             else jassertfalse;
 
@@ -66,6 +74,8 @@ public:
         bar.onNameChanged = [this] (const juce::String& n) { bayLabel.setText (n); };
 
         bypass = apvts.getRawParameterValue ("Bypass");
+        for (auto* row : { mainRow.get(), stepRow.get(), modeRow.get() }) row->refresh();
+        for (auto* s : strips) s->refresh();
 
         constrainer.setFixedAspectRatio ((double) layout::width / (double) layout::height);
         constrainer.setMinimumSize (layout::width / 2, layout::height / 2);
@@ -91,15 +101,10 @@ public:
     PresetBar& presetBar() { return bar; }
 
 private:
-    void addToggleKey (const layout::KeySpec& spec, juce::Rectangle<int> bounds)
+    void attachKey (KeyButton& key, const char* paramId)
     {
-        auto* param = apvts.getParameter (spec.paramId);
-        if (param == nullptr) { jassertfalse; return; }
-        auto* key = keys.add (new KeyButton (spec.label, true));
-        key->setTitle (spec.label);
-        keyAttachments.add (new juce::ButtonParameterAttachment (*param, *key));
-        panel.addAndMakeVisible (*key);
-        key->setBounds (bounds);
+        if (auto* param = apvts.getParameter (paramId)) keyAttachments.add (new juce::ButtonParameterAttachment (*param, key));
+        else jassertfalse;
     }
 
     void timerCallback() override
@@ -115,6 +120,8 @@ private:
         }
         reelLeft.setPhase (phaseLeft);
         reelRight.setPhase (phaseRight);
+        for (auto* row : { mainRow.get(), stepRow.get(), modeRow.get() }) row->refresh();
+        for (auto* s : strips) s->refresh();
 
         // 0 VU sits at -18 dBFS RMS; the needles rest against the left pin when bypassed.
         for (int ch = 0; ch < 2; ++ch)
@@ -138,8 +145,7 @@ private:
     BayLabel bayLabel;
     ReelView reelLeft, reelRight;
     VuMeter vuLeft, vuRight;
-    KeyButton prevKey { "prev", false }, nextKey { "next", false };
-    juce::OwnedArray<KeyButton> keys;
+    std::unique_ptr<KeyStrip> mainRow, stepRow, modeRow;
     juce::OwnedArray<SelectorStrip> strips;
     juce::OwnedArray<DialKnob> knobs;
     PresetBar bar;

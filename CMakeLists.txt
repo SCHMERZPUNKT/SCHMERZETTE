@@ -49,19 +49,18 @@ target_compile_definitions (SCHMERZETTE PUBLIC
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_DISPLAY_SPLASH_SCREEN=0)
 
-# The editor's fonts (SIL OFL 1.1, licences beside them) and images. Generated names look like BinaryData::faceplate_jpg and ..._jpgSize.
+# The editor's fonts (SIL OFL 1.1, licences beside them) and images. Generated names look like BinaryData::scene_jpg and ..._jpgSize.
 juce_add_binary_data (SchmerzBinaryData
     HEADER_NAME BinaryData.h
     SOURCES
         Resources/Fonts/Barlow-Medium.ttf
         Resources/Fonts/Barlow-SemiBold.ttf
         Resources/Fonts/SchibstedGrotesk-Regular.ttf
-        Resources/Images/faceplate.jpg
-        Resources/Images/cassette.jpg
-        Resources/Images/dial.png
-        Resources/Images/vu_face.png
-        Resources/Images/reel_left.png
-        Resources/Images/reel_right.png)
+        Resources/Images/scene.jpg
+        Resources/Images/keys_down.jpg
+        Resources/Images/keys_up.jpg
+        Resources/Images/reel_left.jpg
+        Resources/Images/reel_right.jpg)
 
 file (GLOB_RECURSE SCHMERZETTE_SOURCES CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_SOURCE_DIR}/Source/*.cpp")

@@ -46,7 +46,7 @@ int main (int argc, char** argv)
             juce::MidiBuffer midi;
             p->processBlock (audio, midi);
         }
-        ed.setSize (1440, 676);
+        ed.setSize (1440, 740);
         juce::MessageManager::getInstance()->runDispatchLoopUntil (900);   // let the timer move the needles and reels
         snapshot (ed, juce::File (argv[2]));
     }
@@ -77,16 +77,20 @@ int main (int argc, char** argv)
     for (auto* k : keys) if (k->getName() == "bypass") k->setToggleState (true, juce::sendNotificationSync);
     CHECK (bypass->getValue() > 0.5f);
 
+    // Switch two enables off, so the final pictures show a lone pressed key (bypass), a pressed pair (noise, dropout) and raised keys between.
+    for (auto* k : keys) if (k->getName() == "dist" || k->getName() == "cassette") k->setToggleState (false, juce::sendNotificationSync);
+    CHECK (p->getValueTreeState()->getParameter ("Enable Distortion")->getValue() < 0.5f);
+
     // A selector writes its choice parameter.
     auto* type = p->getValueTreeState()->getParameter ("Type");
     const auto before = type->getValue();
-    strips[0]->mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { 60.0f, 17.0f }, {}, 0, 0, 0, 0, 0, nullptr, nullptr, juce::Time::getCurrentTime(), { 60.0f, 17.0f }, juce::Time::getCurrentTime(), 1, false));
+    strips[0]->mouseDown (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { 60.0f, 20.0f }, {}, 0, 0, 0, 0, 0, nullptr, nullptr, juce::Time::getCurrentTime(), { 60.0f, 20.0f }, juce::Time::getCurrentTime(), 1, false));
     CHECK (type->getValue() != before);
 
     // Full size and half size.
-    ed.setSize (1440, 676);
+    ed.setSize (1440, 740);
     snapshot (ed, juce::File (argv[1]));
-    ed.setSize (720, 338);
+    ed.setSize (720, 370);
     snapshot (ed, juce::File (argv[1]).withFileExtension ("").getSiblingFile (juce::File (argv[1]).getFileNameWithoutExtension() + "_half.png"));
 
     tmpRoot.deleteRecursively();
